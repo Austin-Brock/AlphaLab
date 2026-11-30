@@ -16,6 +16,7 @@ from app.market_data.provider import MarketDataProvider
 from app.services.market_data import MarketDataService
 from app.services.performance import PerformanceService
 from app.services.portfolio import PortfolioService
+from app.services.reviews import ReviewService
 from app.strategies.ai import AITradingStrategy
 from app.strategies.base import TradingStrategy
 from app.trading.service import ExecutionSettings, TradingService
@@ -125,8 +126,23 @@ def get_agent_service(
     )
 
 
+def get_review_service(
+    session: Annotated[Session, Depends(get_session)],
+    market: Annotated[MarketDataService, Depends(get_market_data_service)],
+) -> ReviewService:
+    settings = get_settings()
+    return ReviewService(
+        session,
+        market,
+        llm=get_llm_client,
+        benchmark=settings.benchmark_symbol,
+        max_tokens=settings.agent_max_tokens,
+    )
+
+
 PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
 MarketDataServiceDep = Annotated[MarketDataService, Depends(get_market_data_service)]
 PerformanceServiceDep = Annotated[PerformanceService, Depends(get_performance_service)]
 TradingServiceDep = Annotated[TradingService, Depends(get_trading_service)]
 AgentRunServiceDep = Annotated[AgentRunService, Depends(get_agent_service)]
+ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]

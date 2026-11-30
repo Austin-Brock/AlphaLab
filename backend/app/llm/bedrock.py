@@ -55,25 +55,28 @@ class BedrockLLMClient:
         tools: Sequence[ToolSpec],
         max_tokens: int,
     ) -> LLMResponse:
-        try:
-            response = self.runtime.converse(
-                modelId=self.model_id,
-                system=[{"text": system}],
-                messages=list(messages),
-                toolConfig={
-                    "tools": [
-                        {
-                            "toolSpec": {
-                                "name": t.name,
-                                "description": t.description,
-                                "inputSchema": {"json": t.input_schema},
-                            }
+        request: dict[str, Any] = {
+            "modelId": self.model_id,
+            "system": [{"text": system}],
+            "messages": list(messages),
+            "inferenceConfig": {"maxTokens": max_tokens},
+        }
+        # Bedrock rejects an empty tool list, so leave toolConfig out for plain text requests.
+        if tools:
+            request["toolConfig"] = {
+                "tools": [
+                    {
+                        "toolSpec": {
+                            "name": t.name,
+                            "description": t.description,
+                            "inputSchema": {"json": t.input_schema},
                         }
-                        for t in tools
-                    ]
-                },
-                inferenceConfig={"maxTokens": max_tokens},
-            )
+                    }
+                    for t in tools
+                ]
+            }
+        try:
+            response = self.runtime.converse(**request)
         except (BotoCoreError, ClientError) as exc:
             raise LLMUnavailableError(f"Bedrock request failed: {exc}") from exc
         usage = response.get("usage", {})

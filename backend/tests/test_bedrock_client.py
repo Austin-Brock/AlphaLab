@@ -77,6 +77,12 @@ def test_converse_maps_requests_and_responses():
     )
 
 
+def test_plain_text_requests_send_no_tool_config():
+    runtime = FakeRuntime()
+    BedrockLLMClient("model-x", runtime).converse("sys", [], [], 500)
+    assert "toolConfig" not in runtime.kwargs
+
+
 def test_aws_errors_become_llm_unavailable():
     error = ClientError(
         {"Error": {"Code": "ThrottlingException", "Message": "slow down"}}, "Converse"

@@ -6,6 +6,7 @@ import {
   type MarketClock,
   type Order,
   type PortfolioValue,
+  type Review,
   type StatusChange,
   type ValueHistory,
 } from "./api";
@@ -22,6 +23,7 @@ export interface DashboardData {
   history: Loaded<ValueHistory>;
   orders: Loaded<Order[]>;
   runs: Loaded<AgentRunSummary[]>;
+  reviews: Loaded<Review[]>;
   clock: Loaded<MarketClock>;
   statusChanges: Loaded<StatusChange[]>;
   updatedAt?: Date;
@@ -33,6 +35,7 @@ const EMPTY: DashboardData = {
   history: {},
   orders: {},
   runs: {},
+  reviews: {},
   clock: {},
   statusChanges: {},
   loading: true,
@@ -51,11 +54,12 @@ export function useDashboard(portfolioId: string | undefined) {
   const refresh = useCallback(async () => {
     if (!portfolioId) return;
     setState((s) => ({ ...s, loading: true }));
-    const [value, history, orders, runs, clock, statusChanges] = await Promise.allSettled([
+    const [value, history, orders, runs, reviews, clock, statusChanges] = await Promise.allSettled([
       api.value(portfolioId),
       api.valueHistory(portfolioId),
       api.orders(portfolioId),
       api.agentRuns(portfolioId),
+      api.reviews(portfolioId),
       api.clock(),
       api.statusChanges(portfolioId),
     ]);
@@ -64,6 +68,7 @@ export function useDashboard(portfolioId: string | undefined) {
       history: settle(history),
       orders: settle(orders),
       runs: settle(runs),
+      reviews: settle(reviews),
       clock: settle(clock),
       statusChanges: settle(statusChanges),
       updatedAt: new Date(),

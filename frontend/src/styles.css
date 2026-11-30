@@ -427,6 +427,37 @@ table.clickable tbody tr:not(.detail-row):hover td {
   margin: 2px 0 0;
 }
 
+/* Reviews */
+.toggle {
+  display: flex;
+  gap: 6px;
+}
+.toggle button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--accent);
+}
+.review summary {
+  cursor: pointer;
+}
+.review-body {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.review-body .rich {
+  max-width: 75ch;
+}
+.review-body .rich p:has(> strong:only-child) {
+  margin-top: 10px;
+}
+.review-trades > summary {
+  color: var(--accent);
+}
+.review-trades .table-wrap {
+  margin-top: 8px;
+}
+
 .order-detail p {
   margin: 0 0 6px;
 }

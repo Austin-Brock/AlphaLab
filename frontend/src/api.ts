@@ -126,6 +126,46 @@ export interface AgentRun extends AgentRunSummary {
   transcript: TranscriptMessage[] | null;
 }
 
+export interface ReviewTrade {
+  date: string;
+  symbol: string;
+  side: Side;
+  quantity: number;
+  price: number;
+  amount: number;
+  // Sells only: sale price against the average price paid.
+  realized_gain?: number;
+}
+
+// Mirrors ReviewService._stats in backend/app/services/reviews.py. Plain numbers, not strings.
+export interface ReviewStats {
+  benchmark: string;
+  // Missing when the period has no closing value yet.
+  start_value?: number;
+  end_value?: number;
+  return_pct?: number;
+  benchmark_return_pct?: number;
+  sessions: { completed: number; failed: number; skipped: number };
+  trades: ReviewTrade[];
+  opened: string[];
+  closed: string[];
+  realized_gain: number;
+  rejected: { date: string; symbol: string; side: Side; quantity: number; reason: string | null }[];
+  holdings_at_end: { symbol: string; quantity: number }[];
+}
+
+export interface Review {
+  id: string;
+  portfolio_id: string;
+  period_type: "week" | "month";
+  period_start: string;
+  period_end: string;
+  stats: ReviewStats;
+  narrative: string;
+  model_id: string;
+  created_at: string;
+}
+
 export interface StatusChange {
   from_status: Portfolio["status"];
   to_status: Portfolio["status"];
@@ -210,6 +250,7 @@ export const api = {
   orders: (id: string) => get<Order[]>(`/portfolios/${id}/orders`),
   agentRuns: (id: string) => get<AgentRunSummary[]>(`/portfolios/${id}/agent-runs`),
   agentRun: (id: string, runId: string) => get<AgentRun>(`/portfolios/${id}/agent-runs/${runId}`),
+  reviews: (id: string) => get<Review[]>(`/portfolios/${id}/reviews`),
   clock: () => get<MarketClock>("/market/clock"),
   statusChanges: (id: string) => get<StatusChange[]>(`/portfolios/${id}/status-changes`),
   pause: (id: string, reason?: string) => post<Portfolio>(`/portfolios/${id}/pause`, { reason: reason || null }),

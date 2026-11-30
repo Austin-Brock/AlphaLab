@@ -23,6 +23,10 @@ on:
         description: "Run as the scheduled daily run: after 10:00 ET and at most once a day"
         type: boolean
         default: false
+      reviews_only:
+        description: "Only write the weekly and monthly reviews that are due; trade nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -66,9 +70,12 @@ jobs:
           PORTFOLIO: ${{ inputs.portfolio }}
           CHECK_ONLY: ${{ inputs.check_only }}
           SCHEDULED: ${{ inputs.scheduled }}
+          REVIEWS_ONLY: ${{ inputs.reviews_only }}
         run: |
           if [ "$CHECK_ONLY" = "true" ]; then
             uv run python -m app.daily_run --check
+          elif [ "$REVIEWS_ONLY" = "true" ]; then
+            uv run python -m app.daily_run --reviews ${PORTFOLIO:+--portfolio "$PORTFOLIO"}
           elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "$SCHEDULED" != "true" ]; then
             uv run python -m app.daily_run --manual ${PORTFOLIO:+--portfolio "$PORTFOLIO"}
           else

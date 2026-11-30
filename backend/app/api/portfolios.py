@@ -3,7 +3,12 @@ from decimal import Decimal
 
 from fastapi import APIRouter, status
 
-from app.api.deps import MarketDataServiceDep, PerformanceServiceDep, PortfolioServiceDep
+from app.api.deps import (
+    MarketDataServiceDep,
+    PerformanceServiceDep,
+    PortfolioServiceDep,
+    ReviewServiceDep,
+)
 from app.market_data.provider import MarketDataUnavailableError
 from app.schemas import (
     AutoTradeRequest,
@@ -14,6 +19,7 @@ from app.schemas import (
     PortfolioSummary,
     PortfolioValueOut,
     PositionOut,
+    ReviewOut,
     StatusChangeOut,
     StatusChangeRequest,
     ValueHistoryOut,
@@ -91,6 +97,12 @@ def get_value(portfolio_id: uuid.UUID, service: PortfolioServiceDep, market: Mar
 def get_value_history(portfolio_id: uuid.UUID, performance: PerformanceServiceDep):
     """Daily closing value since the start, next to the same money held in the benchmark."""
     return performance.value_history(portfolio_id)
+
+
+@router.get("/{portfolio_id}/reviews", response_model=list[ReviewOut])
+def get_reviews(portfolio_id: uuid.UUID, reviews: ReviewServiceDep):
+    """Weekly and monthly reviews, newest first. Written by the daily run, not on request."""
+    return reviews.list_reviews(portfolio_id)
 
 
 @router.post("/{portfolio_id}/pause", response_model=PortfolioOut)

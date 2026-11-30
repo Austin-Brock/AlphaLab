@@ -6,12 +6,13 @@ cash is always the sum of its append-only `cash_ledger` entries.
 
 import enum
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
@@ -334,6 +335,34 @@ class PortfolioStatusChange(Base):
         Enum(PortfolioStatus, name="portfolio_status")
     )
     reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+
+
+class PortfolioReview(Base):
+    """A look back over one finished week or month: the numbers, and the AI's
+    plain-English account of what it did and why. Written once, then kept."""
+
+    __tablename__ = "portfolio_reviews"
+    __table_args__ = (
+        UniqueConstraint(
+            "portfolio_id", "period_type", "period_start", name="uq_portfolio_reviews_period"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    portfolio_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("portfolios.id"), index=True)
+    # "week" (Monday to Sunday) or "month" (calendar month), in US Eastern dates.
+    period_type: Mapped[str] = mapped_column(String(10))
+    period_start: Mapped[date] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date)
+    # Return next to the benchmark, trades, realised gains: see ReviewService._stats.
+    stats: Mapped[dict] = mapped_column(JSONB)
+    narrative: Mapped[str] = mapped_column(Text)
+    model_id: Mapped[str] = mapped_column(String(200))
+    input_tokens: Mapped[int] = mapped_column(default=0)
+    output_tokens: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.clock_timestamp()
     )
