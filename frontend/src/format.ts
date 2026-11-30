@@ -51,6 +51,13 @@ export function day(isoDate: string): string {
   return dayFormat.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** "2026-11-01" → "November 2026". */
+export function monthYear(isoDate: string): string {
+  return monthFormat.format(new Date(`${isoDate}T00:00:00Z`));
+}
+
 /** Axis labels like "$1.005M", with just enough decimals to tell ticks `step` apart. */
 export function axisMoney(value: number, step: number): string {
   const [unit, suffix] = Math.abs(value) >= 1e6 ? [1e6, "M"] : Math.abs(value) >= 1e3 ? [1e3, "K"] : [1, ""];

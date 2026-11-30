@@ -6,6 +6,7 @@ import { Header } from "./components/Header";
 import { Orders } from "./components/Orders";
 import { Overview } from "./components/Overview";
 import { Positions } from "./components/Positions";
+import { Reviews } from "./components/Reviews";
 import { AutoTradeControl } from "./components/AutoTradeControl";
 import { TradingControl } from "./components/TradingControl";
 import { ValueChart } from "./components/ValueChart";
@@ -117,6 +118,7 @@ export function App() {
         <Overview portfolio={portfolio} value={dashboard.value} />
         <ValueChart history={dashboard.history} />
         <Positions value={dashboard.value} />
+        <Reviews reviews={dashboard.reviews} />
         <AgentRuns portfolioId={portfolio.id} runs={dashboard.runs} />
         <Orders orders={dashboard.orders} />
       </main>

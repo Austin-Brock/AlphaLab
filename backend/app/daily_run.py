@@ -7,12 +7,16 @@ with GitHub's own schedule as a backup), or by hand:
     uv run python -m app.daily_run --manual           # now, regardless of the time
     uv run python -m app.daily_run --manual --portfolio <id>
     uv run python -m app.daily_run --check            # test connections, trade nothing
+    uv run python -m app.daily_run --reviews          # only write reviews, trade nothing
 
 Scheduled runs wait until `daily_run_after` (US Eastern) and use the run key
 `daily:<date>`, so however often the job fires, each portfolio runs at most once
 per day. A scheduled run also skips a portfolio that already completed a manual
 run that day. Market hours and pause/resume are still enforced by the agent runner.
-Exits non-zero if any run failed, so the failure shows up in GitHub.
+
+After the runs it writes the review for any week or month that has ended and doesn't
+have one yet (see app/services/reviews.py).
+Exits non-zero if any run or review failed, so the failure shows up in GitHub.
 """
 
 import argparse
@@ -21,7 +25,7 @@ import sys
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -34,6 +38,7 @@ from app.db import get_sessionmaker
 from app.llm.client import LLMUnavailableError
 from app.models import AgentRun, AgentRunStatus
 from app.services.portfolio import PortfolioService
+from app.services.reviews import ReviewService
 
 EASTERN = ZoneInfo("America/New_York")
 
@@ -103,6 +108,28 @@ def _completed_today(
     )
 
 
+def write_reviews(
+    session: Session, reviews: ReviewService, today: date, portfolio_id: uuid.UUID | None = None
+) -> tuple[list[str], list[str]]:
+    """Write every review that is due. Returns (what was written, what went wrong)."""
+    portfolios = PortfolioService(session)
+    targets = (
+        [portfolios.get_portfolio(portfolio_id)]
+        if portfolio_id
+        else portfolios.list_auto_trade_portfolios()
+    )
+    written, errors = [], []
+    for portfolio in targets:
+        # A review that fails is retried on the next run; it shouldn't stop the others.
+        try:
+            for review in reviews.write_due(portfolio.id, today):
+                written.append(f"{portfolio.id}: {review.period_type} of {review.period_start}")
+        except Exception as exc:
+            session.rollback()
+            errors.append(f"{portfolio.id}: {exc}")
+    return written, errors
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--manual", action="store_true", help="run now, ignoring the time")
@@ -110,9 +137,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--check", action="store_true", help="check database, market data and AWS; trade nothing"
     )
+    parser.add_argument(
+        "--reviews", action="store_true", help="only write the reviews that are due; trade nothing"
+    )
     args = parser.parse_args(argv)
-    if args.portfolio and not args.manual:
-        parser.error("--portfolio requires --manual")
+    if args.portfolio and not (args.manual or args.reviews):
+        parser.error("--portfolio requires --manual or --reviews")
     if args.check:
         return check()
 
@@ -127,20 +157,25 @@ def main(argv: Sequence[str] | None = None) -> int:
             deps.get_strategy_resolver(),
             execution,
         )
-        result = run_daily(
-            session,
-            agent,
-            now=datetime.now(EASTERN),
-            run_after=time.fromisoformat(settings.daily_run_after),
-            manual=args.manual,
-            portfolio_id=args.portfolio,
-            # GitHub's run ID, so re-running the same job doesn't trade twice.
-            manual_key=os.environ.get("GITHUB_RUN_ID"),
+        now = datetime.now(EASTERN)
+        result = (
+            DailyRunResult([])
+            if args.reviews
+            else run_daily(
+                session,
+                agent,
+                now=now,
+                run_after=time.fromisoformat(settings.daily_run_after),
+                manual=args.manual,
+                portfolio_id=args.portfolio,
+                # GitHub's run ID, so re-running the same job doesn't trade twice.
+                manual_key=os.environ.get("GITHUB_RUN_ID"),
+            )
         )
         # Report inside the session: a failed run's decisions are loaded lazily.
         if result.not_yet:
             print(result.not_yet)
-        elif not result.runs and not result.already_ran:
+        elif not args.reviews and not result.runs and not result.already_ran:
             print("No portfolios have auto-trade switched on.")
         for skipped in result.already_ran:
             print(f"SKIPPED {skipped}")
@@ -152,7 +187,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"{run.portfolio_id} {run.status.value}: "
                 f"{len(run.decisions)} proposals, {filled} filled. {run.summary or run.error or ''}"
             )
-    return 1 if result.failed else 0
+
+        review_errors: list[str] = []
+        if not result.not_yet:
+            written, review_errors = write_reviews(
+                session, deps.get_review_service(session, market), now.date(), args.portfolio
+            )
+            for line in written:
+                print(f"REVIEW {line}")
+            for error in review_errors:
+                print(f"REVIEW ERROR {error}")
+    return 1 if result.failed or review_errors else 0
 
 
 def check() -> int:

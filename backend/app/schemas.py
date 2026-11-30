@@ -254,3 +254,17 @@ class AgentRunSummaryOut(BaseModel):
 class AgentRunOut(AgentRunSummaryOut):
     input_snapshot: dict
     transcript: list | None
+
+
+class ReviewOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    portfolio_id: uuid.UUID
+    period_type: str
+    period_start: date
+    period_end: date
+    stats: dict
+    narrative: str
+    model_id: str
+    created_at: datetime
